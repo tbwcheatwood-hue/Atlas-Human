@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+desktop=
+if command -v xdg-user-dir >/dev/null 2>&1; then
+  desktop=$(xdg-user-dir DESKTOP)
+fi
+if [ -z "$desktop" ] || [ "$desktop" = "$HOME" ]; then
+  desktop=$HOME/Desktop
+fi
+mkdir -p -- "$desktop"
+target=$desktop/Atlas-Human.desktop
+if [ -e "$target" ] || [ -L "$target" ]; then
+  if cmp -s /usr/share/applications/atlas-human.desktop "$target"; then
+    printf 'Shortcut already exists: %s\n' "$target"
+    exit 0
+  fi
+  printf 'An unrelated shortcut already exists: %s\n' "$target" >&2
+  exit 1
+fi
+install -m 0755 -- /usr/share/applications/atlas-human.desktop "$target"
+if command -v gio >/dev/null 2>&1; then
+  gio set "$target" metadata::trusted true >/dev/null 2>&1 || :
+fi
+printf 'Desktop shortcut created: %s\n' "$target"

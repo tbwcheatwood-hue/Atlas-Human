@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Atlas Human
+Comment=Explore and dissect an offline 3D anatomy atlas
+Type=Application
+Exec=atlas-human
+Icon=atlas-human
+Terminal=false
+Categories=Education;Biology;
+StartupNotify=true
