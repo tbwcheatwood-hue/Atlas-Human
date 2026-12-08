@@ -1,0 +1,14 @@
+{
+  "name": "atlas-human",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "desktop:prepare": "node desktop/prepare-assets.mjs",
+    "desktop:build": "tauri build",
+    "test": "node validate.mjs && node test-workbench.mjs && node test-offline.mjs && node desktop/test-prepare.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

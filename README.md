@@ -1,14 +1,32 @@
 # Atlas Human · 3D Anatomy Workbench
 
-**A native Linux desktop atlas for exploring, dissecting, and studying human anatomy.** Inspect 250 selectable structures across nine layers, peel away what obscures your view, and test your recall with the model in front of you. The desktop edition bundles the atlas and opens in its own window. It needs no browser tab, local web server, account, or network connection to run.
+**An offline desktop atlas for exploring, dissecting, and studying human anatomy.** Inspect 250 selectable structures across nine layers, peel away what obscures your view, and test your recall with the model in front of you. The desktop edition bundles the atlas and opens in its own window. It needs no browser tab, local web server, account, or network connection to run.
 
 ![Atlas Human running in its native Linux desktop window, with skeletal, cardiovascular, and respiratory layers visible.](screenshots/atlas-native.webp)
 
-[Install](#install-on-linux) · [Take a tour](#take-a-tour) · [Controls](#controls) · [Build from source](#build-from-source) · [Troubleshooting](#troubleshooting) · [Model credits](#data-credits-and-limitations)
+[Install](#install) · [Take a tour](#take-a-tour) · [Controls](#controls) · [Build from source](#build-from-source) · [Troubleshooting](#troubleshooting) · [Model credits](#data-credits-and-limitations)
 
-## Install on Linux
+## Install
 
-The current package targets **64-bit Intel/AMD Linux**. It uses your distribution’s **GTK 3** and **WebKitGTK 4.1** libraries and requires a graphical desktop with WebGL 2 support. See [Build from source](#build-from-source) if you only have the repository and haven't built the package yet.
+| Platform | Target | Installer or bundle |
+| --- | --- | --- |
+| Linux | 64-bit Intel/AMD, GTK 3 and WebKitGTK 4.1 | Debian package or portable tarball |
+| Windows | Windows 11 on 64-bit Intel/AMD, WebView2 | Per-user NSIS setup executable |
+| macOS | macOS 13.3 or later, Intel and Apple silicon | Universal DMG containing Atlas Human.app |
+
+The [Desktop builds workflow](https://github.com/tbwcheatwood-hue/Atlas-Human/actions/workflows/desktop-build.yml) has a platform-specific artifact for each successful job. GitHub may require sign-in to download Actions artifacts. These are development builds: the Windows installer is unsigned, and the Mac bundle is ad-hoc signed, not Apple-notarized. Prefer builds you produced yourself or trust. Packaging does not replace testing on your OS and graphics hardware.
+
+### Windows
+
+Extract the Windows artifact and run the setup executable. Open **Atlas Human** from Start, or select the installer’s desktop shortcut option if offered. The installer includes an offline WebView2 runtime installer for systems that need it.
+
+### macOS
+
+Open the universal DMG, move **Atlas Human.app** to **Applications**, then open it there. For a desktop shortcut, create a Finder alias and place that alias on your desktop. To use the original without dragging an alias, pin it to the Dock.
+
+### Linux
+
+The Linux edition requires a graphical desktop with WebGL 2 support. If you already have the package, continue below; if you only have the repository, see [Build from source](#build-from-source).
 
 ### Debian or Ubuntu
 
@@ -75,6 +93,8 @@ Turn on the layers you want to study, then open **Pin & Identify**. The app pick
 
 ## Build from source
 
+### Linux (GTK)
+
 The Linux build uses a C compiler, `dpkg-deb`, and the GTK 3, WebKitGTK 4.1, and JavaScriptCore GTK 4.1 runtime libraries. The build is dependency-free on the JavaScript side; no npm install or bundler is required.
 
 ```sh
@@ -85,9 +105,24 @@ cd Atlas-Human
 
 Look in `out/` for the Debian package and portable tarball. The native launcher loads the bundled viewer and model files through an internal resource scheme; external reference links open separately only when you click them.
 
+### Windows and macOS (Tauri)
+
+Install Node.js 22+, stable Rust, and the [Tauri desktop prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. Build on the matching OS:
+
+```sh
+npm ci
+npm test
+```
+
+- **Windows x64**: `npm run desktop:build -- --bundles nsis --target x86_64-pc-windows-msvc`.
+- **macOS universal**: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`, then `npm run desktop:build -- --bundles app,dmg --target universal-apple-darwin`.
+
+The build embeds the same checked-in atlas assets used by Linux. Tauri uses WebView2 on Windows and WKWebView on macOS; the view opens inside a native window, not an external browser. The build step prepares browser-independent local module paths and excludes service workers from the desktop package. See `src-tauri/target/<target>/release/bundle/` for output.
+
 | Path | Purpose |
 | --- | --- |
 | [`desktop/`](desktop/) | GTK launcher, Linux build script, and desktop shortcut installers |
+| [`src-tauri/`](src-tauri/) | Desktop shell and packaging for Windows and macOS |
 | [`dist/`](dist/) | Buildless viewer, camera, scene, dissection, search, and study UI |
 | [`dist/details.js`](dist/details.js) | Anatomy descriptions, structured reference fields, and related IDs |
 | [`dist/assets/anatomy/`](dist/assets/anatomy/) | Nine GLBs, structure manifest, and attribution |
@@ -101,7 +136,7 @@ node test-workbench.mjs
 node test-offline.mjs
 ```
 
-The offline service-worker test applies to the optional browser-based development preview. The installed desktop app reads its included assets directly and does not use a service worker.
+Run `npm test` to include the Windows/macOS asset-staging checks. The offline service-worker test applies to the optional browser-based development preview. The installed desktop app reads its included assets directly and does not use a service worker.
 
 ## Troubleshooting
 

@@ -1,0 +1,112 @@
+name: Desktop builds
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/desktop-build.yml'
+      - 'desktop/**'
+      - 'dist/**'
+      - 'src-tauri/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'validate.mjs'
+      - 'test-*.mjs'
+  pull_request:
+    paths:
+      - '.github/workflows/desktop-build.yml'
+      - 'desktop/**'
+      - 'dist/**'
+      - 'src-tauri/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'validate.mjs'
+      - 'test-*.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux x64 GTK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Install GTK and package tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgtk-3-0t64 libwebkit2gtk-4.1-0 desktop-file-utils xvfb xauth libgl1-mesa-dri
+      - name: Build Debian and portable packages
+        run: ./desktop/build-linux.sh
+      - name: Verify packaged native resources
+        run: |
+          dpkg-deb -x out/atlas-human_0.2.0_amd64.deb "${RUNNER_TEMP}/atlas-deb"
+          "${RUNNER_TEMP}/atlas-deb/usr/lib/atlas-human/atlas-human" --verify-assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-human-linux-x64
+          path: |
+            out/*.deb
+            out/*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64 NSIS
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - run: npm ci
+      - run: npm test
+      - run: npm run desktop:prepare
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: npm run desktop:build -- --bundles nsis --target x86_64-pc-windows-msvc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-human-windows-x64
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+  macos:
+    name: macOS universal DMG
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm ci
+      - run: npm test
+      - run: npm run desktop:prepare
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: npm run desktop:build -- --bundles app,dmg --target universal-apple-darwin
+      - name: Verify both native CPU slices
+        run: |
+          binary="src-tauri/target/universal-apple-darwin/release/bundle/macos/Atlas Human.app/Contents/MacOS/atlas-human"
+          lipo -verify_arch x86_64 arm64 "$binary"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlas-human-macos-universal
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
